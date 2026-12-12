@@ -1,5 +1,6 @@
 import prisma from '@/lib/prisma';
 import { auth } from '@/lib/auth';
+import { expenseYearMonth } from '@/lib/expense-month';
 import { redirect } from 'next/navigation';
 import ReportsClient from './ReportsClient';
 
@@ -226,7 +227,7 @@ export default async function ReportsPage() {
   // Deduct owner expenses from ownerProceeds by month
   for (const exp of ownerExpenses) {
     const start = new Date(exp.date);
-    const yearMonth = `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, '0')}`;
+    const yearMonth = expenseYearMonth(start);
 
     if (!monthlyMap.has(yearMonth)) {
       monthlyMap.set(yearMonth, {

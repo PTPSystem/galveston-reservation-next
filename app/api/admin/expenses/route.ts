@@ -1,17 +1,27 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireAdminSession } from '@/lib/admin-auth';
+import { expenseYearMonth, parseExpenseMonthParam } from '@/lib/expense-month';
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   const authResult = await requireAdminSession();
   if (!authResult.ok) {
     return authResult.response;
   }
 
+  const month = parseExpenseMonthParam(new URL(request.url).searchParams.get('month'));
+
   const expenses = await prisma.ownerExpense.findMany({
     orderBy: { date: 'desc' },
   });
-  return NextResponse.json(expenses);
+
+  if (!month) {
+    return NextResponse.json(expenses);
+  }
+
+  return NextResponse.json(
+    expenses.filter((expense) => expenseYearMonth(expense.date) === month)
+  );
 }
 
 export async function POST(request: NextRequest) {
