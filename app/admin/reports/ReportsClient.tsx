@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState, useRef } from 'react';
+import Link from 'next/link';
 import { UploadCloud } from 'lucide-react';
 import { formatStayDateTime } from '@/lib/date-range';
 
@@ -692,7 +693,13 @@ export default function ReportsClient({
                     {formatCurrency(month.managementFees)}
                   </td>
                   <td className="px-4 py-4 text-right text-red-700 bg-red-50">
-                    {formatCurrency(month.expenses || 0)}
+                    <Link
+                      href={`/admin/expenses?month=${month.yearMonth}`}
+                      className="!text-inherit hover:underline underline-offset-2"
+                      aria-label={`View expenses for ${month.monthLabel}`}
+                    >
+                      {formatCurrency(month.expenses || 0)}
+                    </Link>
                   </td>
                   <td className="px-4 py-4 text-right font-semibold text-emerald-700">
                     {formatCurrency(month.ownerProceeds)}

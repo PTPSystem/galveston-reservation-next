@@ -1,6 +1,8 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { formatExpenseMonthLabel, parseExpenseMonthParam } from '@/lib/expense-month';
 
 interface Expense {
   id: number;
@@ -11,7 +13,11 @@ interface Expense {
   createdAt: string;
 }
 
-export default function ExpensesClient() {
+function ExpensesClientInner() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const monthFilter = parseExpenseMonthParam(searchParams.get('month'));
+
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [loading, setLoading] = useState(true);
   const [form, setForm] = useState({
@@ -25,25 +31,60 @@ export default function ExpensesClient() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const formRef = useRef<HTMLDivElement>(null);
+  const [trackedMonth, setTrackedMonth] = useState(monthFilter);
+  if (trackedMonth !== monthFilter) {
+    setTrackedMonth(monthFilter);
+    setLoading(true);
+  }
 
-  const fetchExpenses = async () => {
+  const loadExpenses = useCallback(async () => {
+    const query = monthFilter ? `?month=${encodeURIComponent(monthFilter)}` : '';
+    const res = await fetch(`/api/admin/expenses${query}`);
+    if (!res.ok) {
+      throw new Error('Failed to load expenses');
+    }
+    return (await res.json()) as Expense[];
+  }, [monthFilter]);
+
+  const fetchExpenses = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch('/api/admin/expenses');
-      if (res.ok) {
-        const data = await res.json();
-        setExpenses(data);
-      }
+      setExpenses(await loadExpenses());
     } catch (e) {
       console.error(e);
     } finally {
       setLoading(false);
     }
-  };
+  }, [loadExpenses]);
 
   useEffect(() => {
-    fetchExpenses();
-  }, []);
+    let cancelled = false;
+    loadExpenses()
+      .then((data) => {
+        if (!cancelled) setExpenses(data);
+      })
+      .catch((e) => {
+        if (!cancelled) console.error(e);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [loadExpenses]);
+
+  const setMonthFilter = (next: string) => {
+    const params = new URLSearchParams(searchParams.toString());
+    const parsed = parseExpenseMonthParam(next);
+    if (parsed) {
+      params.set('month', parsed);
+    } else {
+      params.delete('month');
+    }
+    const query = params.toString();
+    router.replace(query ? `/admin/expenses?${query}` : '/admin/expenses');
+  };
 
   const resetForm = () => {
     setForm({ description: '', date: '', amount: '', file: null });
@@ -271,17 +312,49 @@ export default function ExpensesClient() {
 
       {/* List */}
       <div className="bg-white rounded-2xl border overflow-hidden">
-        <div className="px-6 py-4 border-b flex items-center justify-between">
+        <div className="px-6 py-4 border-b flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <h3 className="font-semibold text-slate-900">Expense History</h3>
-          <div className="text-sm text-slate-600">
-            Total: <span className="font-semibold text-slate-900">{formatCurrency(totalExpenses)}</span>
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
+              Month
+              <input
+                type="month"
+                value={monthFilter ?? ''}
+                onChange={(e) => setMonthFilter(e.target.value)}
+                aria-label="Filter expenses by month"
+                className="border border-slate-300 rounded-xl px-3 py-1.5 text-sm font-normal bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              />
+            </label>
+            {monthFilter && (
+              <button
+                type="button"
+                onClick={() => setMonthFilter('')}
+                className="text-sm text-emerald-600 hover:underline"
+              >
+                Clear
+              </button>
+            )}
+            <div className="text-sm text-slate-600">
+              {monthFilter ? 'Month total' : 'Total'}:{' '}
+              <span className="font-semibold text-slate-900">{formatCurrency(totalExpenses)}</span>
+            </div>
           </div>
         </div>
+
+        {monthFilter && (
+          <div className="px-6 py-2 text-sm text-slate-600 bg-slate-50 border-b">
+            Showing expenses for {formatExpenseMonthLabel(monthFilter)}.
+          </div>
+        )}
 
         {loading ? (
           <div className="p-8 text-center text-slate-500">Loading...</div>
         ) : expenses.length === 0 ? (
-          <div className="p-8 text-center text-slate-500">No expenses recorded yet.</div>
+          <div className="p-8 text-center text-slate-500">
+            {monthFilter
+              ? `No expenses recorded for ${formatExpenseMonthLabel(monthFilter)}.`
+              : 'No expenses recorded yet.'}
+          </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
@@ -336,5 +409,13 @@ export default function ExpensesClient() {
         )}
       </div>
     </div>
+  );
+}
+
+export default function ExpensesClient() {
+  return (
+    <Suspense fallback={<div className="p-8 text-center text-slate-500">Loading...</div>}>
+      <ExpensesClientInner />
+    </Suspense>
   );
 }
