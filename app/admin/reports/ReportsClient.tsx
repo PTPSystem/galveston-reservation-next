@@ -82,6 +82,28 @@ function formatUtcDate(isoDate: string) {
   });
 }
 
+function StatCard({
+  label,
+  value,
+  valueClassName,
+}: {
+  label: string;
+  value: string;
+  valueClassName: string;
+}) {
+  return (
+    <div className="@container min-w-0 bg-white rounded-2xl border p-4">
+      <div className="text-xs text-slate-500 leading-snug">{label}</div>
+      <div
+        className={`mt-1 font-semibold tabular-nums leading-none ${valueClassName}`}
+        style={{ fontSize: 'clamp(1rem, 18cqi, 1.5rem)' }}
+      >
+        {value}
+      </div>
+    </div>
+  );
+}
+
 function daysBetween(a: string, b: string) {
   const [ay, am, ad] = a.split('-').map(Number);
   const [by, bm, bd] = b.split('-').map(Number);
@@ -356,7 +378,7 @@ export default function ReportsClient({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 min-w-0">
       {/* VRBO CSV Import */}
       <div className="bg-white rounded-2xl border p-6">
         <h3 className="font-semibold text-slate-900 mb-2">Import VRBO Payout CSV</h3>
@@ -580,65 +602,60 @@ export default function ReportsClient({
         )}
       </div>
 
-      {/* Year Selector + YTD Summary Cards */}
-      <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
-        <div>
-          <label className="block text-sm font-medium text-slate-700 mb-1">Report Year</label>
-          <select
-            value={selectedYear}
-            onChange={(e) => {
-              setSelectedYear(parseInt(e.target.value));
-              setSelectedMonth(null);
-            }}
-            className="border rounded-xl px-4 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
-          >
-            {availableYears.map((year) => (
-              <option key={year} value={year}>
-                {year}
-              </option>
-            ))}
-          </select>
-        </div>
+      {/* Year Selector + YTD Summary Cards.
+          Six columns only when this section is wide enough for text-2xl amounts
+          (about 72rem). Narrower widths, including macOS Larger Text, wrap to
+          2 or 3 columns so values stay inside the cards. */}
+      <div className="@container">
+        <div className="flex flex-col gap-4 @min-[72rem]:flex-row @min-[72rem]:items-end @min-[72rem]:justify-between">
+          <div className="shrink-0">
+            <label className="block text-sm font-medium text-slate-700 mb-1">Report Year</label>
+            <select
+              value={selectedYear}
+              onChange={(e) => {
+                setSelectedYear(parseInt(e.target.value));
+                setSelectedMonth(null);
+              }}
+              className="border rounded-xl px-4 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            >
+              {availableYears.map((year) => (
+                <option key={year} value={year}>
+                  {year}
+                </option>
+              ))}
+            </select>
+          </div>
 
-        <div className="grid grid-cols-2 md:grid-cols-6 gap-3 w-full sm:w-auto">
-          <div className="bg-white rounded-2xl border p-4">
-            <div className="text-xs text-slate-500">Bookings</div>
-            <div className="text-2xl font-semibold text-slate-900 mt-1">{yearTotals.bookings}</div>
-          </div>
-          <div className="bg-white rounded-2xl border p-4">
-            <div className="text-xs text-slate-500">Total Nights</div>
-            <div className="text-2xl font-semibold text-slate-900 mt-1">{yearTotals.nights}</div>
-          </div>
-          <div className="bg-white rounded-2xl border p-4">
-            <div className="text-xs text-slate-500">Gross Revenue</div>
-            <div className="text-2xl font-semibold text-emerald-600 mt-1">
-              {formatCurrency(yearTotals.grossRevenue)}
-            </div>
-          </div>
-          <div className="bg-white rounded-2xl border p-4">
-            <div className="text-xs text-slate-500">Mgmt Fees (22%)</div>
-            <div className="text-2xl font-semibold text-amber-600 mt-1">
-              {formatCurrency(yearTotals.managementFees)}
-            </div>
-          </div>
-          <div className="bg-white rounded-2xl border p-4">
-            <div className="text-xs text-slate-500">Owner Proceeds</div>
-            <div className="text-2xl font-semibold text-emerald-700 mt-1">
-              {formatCurrency(yearTotals.ownerProceeds)}
-            </div>
-          </div>
-          <div className="bg-white rounded-2xl border p-4">
-            <div className="text-xs text-slate-500">Expenses (to Owner)</div>
-            <div className="text-2xl font-semibold text-red-600 mt-1">
-              {formatCurrency(yearTotals.expenses || 0)}
-            </div>
+          <div className="grid min-w-0 flex-1 grid-cols-2 gap-3 @min-[36rem]:grid-cols-3 @min-[72rem]:grid-cols-6">
+            <StatCard label="Bookings" value={String(yearTotals.bookings)} valueClassName="text-slate-900" />
+            <StatCard label="Total Nights" value={String(yearTotals.nights)} valueClassName="text-slate-900" />
+            <StatCard
+              label="Gross Revenue"
+              value={formatCurrency(yearTotals.grossRevenue)}
+              valueClassName="text-emerald-600"
+            />
+            <StatCard
+              label="Mgmt Fees (22%)"
+              value={formatCurrency(yearTotals.managementFees)}
+              valueClassName="text-amber-600"
+            />
+            <StatCard
+              label="Owner Proceeds"
+              value={formatCurrency(yearTotals.ownerProceeds)}
+              valueClassName="text-emerald-700"
+            />
+            <StatCard
+              label="Expenses (to Owner)"
+              value={formatCurrency(yearTotals.expenses || 0)}
+              valueClassName="text-red-600"
+            />
           </div>
         </div>
       </div>
 
       {/* Monthly Breakdown Table */}
       <div className="bg-white rounded-2xl border overflow-hidden">
-        <div className="px-6 py-4 border-b flex items-center justify-between">
+        <div className="px-4 py-4 sm:px-6 border-b flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
           <h3 className="font-semibold text-slate-900">Monthly Breakdown — {selectedYear}</h3>
           <div className="text-xs text-slate-500">
             Includes imported VRBO payouts (gross &amp; net to owner)
@@ -646,7 +663,7 @@ export default function ReportsClient({
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="min-w-full w-max text-sm whitespace-nowrap">
             <thead className="bg-slate-50 text-slate-700">
               <tr>
                 <th className="px-6 py-3 text-left font-semibold">Month</th>
@@ -746,9 +763,10 @@ export default function ReportsClient({
                 return <div className="text-sm text-slate-500">No bookings recorded for this month.</div>;
               }
               return (
-                <div>
+                <div className="min-w-0">
                   <h4 className="font-semibold mb-2">Bookings for {m.monthLabel}</h4>
-                  <table className="w-full text-sm">
+                  <div className="overflow-x-auto">
+                  <table className="min-w-full w-max text-sm whitespace-nowrap">
                     <thead>
                       <tr className="text-left border-b">
                         <th className="py-1">Guest</th>
@@ -774,6 +792,7 @@ export default function ReportsClient({
                       ))}
                     </tbody>
                   </table>
+                  </div>
                   <button 
                     onClick={() => setSelectedMonth(null)} 
                     className="mt-2 text-xs text-slate-500 hover:text-slate-700"
